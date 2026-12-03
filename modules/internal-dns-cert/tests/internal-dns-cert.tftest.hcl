@@ -124,3 +124,59 @@ run "plan_no_additional_internal_domains_by_default" {
     error_message = "Primary wildcard cert should be unaffected by the additional-domains path."
   }
 }
+run "plan_validation_timeout_default" {
+  command = plan
+  variables {
+    additional_internal_zone_ids = {
+      "extra1.np.internal.example.gov.uk" = "Z0EXTRA1111111111"
+    }
+  }
+  # Default must sit below the 20m pipeline step timeout so Terraform fails
+  # cleanly and releases the state lock instead of being killed.
+  assert {
+    condition     = aws_acm_certificate_validation.wildcard.timeouts.create == "15m"
+    error_message = "Wildcard validation should default to a 15m create timeout."
+  }
+  assert {
+    condition     = aws_acm_certificate_validation.additional_wildcards["extra1.np.internal.example.gov.uk"].timeouts.create == "15m"
+    error_message = "Additional wildcard validations should default to a 15m create timeout."
+  }
+}
+run "plan_validation_timeout_override" {
+  command = plan
+  variables {
+    validation_timeout = "1h30m"
+    additional_internal_zone_ids = {
+      "extra1.np.internal.example.gov.uk" = "Z0EXTRA1111111111"
+    }
+  }
+  assert {
+    condition     = aws_acm_certificate_validation.wildcard.timeouts.create == "1h30m"
+    error_message = "Wildcard validation timeout should follow validation_timeout."
+  }
+  assert {
+    condition     = aws_acm_certificate_validation.additional_wildcards["extra1.np.internal.example.gov.uk"].timeouts.create == "1h30m"
+    error_message = "Additional wildcard validation timeout should follow validation_timeout."
+  }
+}
+run "plan_validation_timeout_rejects_missing_unit" {
+  command = plan
+  variables {
+    validation_timeout = "15"
+  }
+  expect_failures = [var.validation_timeout]
+}
+run "plan_validation_timeout_rejects_zero" {
+  command = plan
+  variables {
+    validation_timeout = "0m"
+  }
+  expect_failures = [var.validation_timeout]
+}
+run "plan_validation_timeout_rejects_empty" {
+  command = plan
+  variables {
+    validation_timeout = ""
+  }
+  expect_failures = [var.validation_timeout]
+}

@@ -41,6 +41,12 @@ resource "aws_route53_record" "wildcard_validation" {
 resource "aws_acm_certificate_validation" "wildcard" {
   certificate_arn         = aws_acm_certificate.wildcard.arn
   validation_record_fqdns = [aws_route53_record.wildcard_validation.fqdn]
+
+  # Provider default is 75m. Fail before the pipeline step timeout so Terraform
+  # exits normally and releases the state lock; the next run retries validation.
+  timeouts {
+    create = var.validation_timeout
+  }
 }
 
 ############################
@@ -81,4 +87,9 @@ resource "aws_acm_certificate_validation" "additional_wildcards" {
   for_each                = try(var.additional_internal_zone_ids, {})
   certificate_arn         = aws_acm_certificate.additional_wildcards[each.key].arn
   validation_record_fqdns = [aws_route53_record.additional_wildcard_validations[each.key].fqdn]
+
+  # See aws_acm_certificate_validation.wildcard
+  timeouts {
+    create = var.validation_timeout
+  }
 }
