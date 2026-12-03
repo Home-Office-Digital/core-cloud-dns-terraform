@@ -40,6 +40,7 @@ No modules.
 | <a name="input_internal_domain_name"></a> [internal\_domain\_name](#input\_internal\_domain\_name) | Single domain name used to create BOTH private and public hosted zones (e.g. np.internal.core.homeoffice.gov.uk). | `string` | n/a | yes |
 | <a name="input_internal_zone_id"></a> [internal\_zone\_id](#input\_internal\_zone\_id) | n/a | `string` | n/a | yes |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to created resources. | `map(string)` | `{}` | no |
+| <a name="input_validation_timeout"></a> [validation\_timeout](#input\_validation\_timeout) | Maximum time to wait for ACM certificate validation (Go duration, e.g. 15m, 1h). Keep it below the pipeline step timeout so Terraform fails cleanly and releases the state lock. Provider default is 75m. | `string` | `"15m"` | no |
 
 ## Outputs
 
