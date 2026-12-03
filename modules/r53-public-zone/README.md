@@ -30,6 +30,8 @@ No modules.
 | [aws_route53_key_signing_key.ksk](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_key_signing_key) | resource |
 | [aws_route53_query_log.additional_r53_query_logs](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_query_log) | resource |
 | [aws_route53_query_log.r53_query_log](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_query_log) | resource |
+| [aws_route53_record.additional_workload_zones_soa](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
+| [aws_route53_record.workload_zone_soa](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_record) | resource |
 | [aws_route53_zone.additional_workload_zones](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_zone) | resource |
 | [aws_route53_zone.workload_zone](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/route53_zone) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
@@ -45,6 +47,7 @@ No modules.
 | <a name="input_enable_r53_query_logging"></a> [enable\_r53\_query\_logging](#input\_enable\_r53\_query\_logging) | Enable Route53 Query Logging | `bool` | `false` | no |
 | <a name="input_environment"></a> [environment](#input\_environment) | The environment in which the hosted zone is deployed | `string` | n/a | yes |
 | <a name="input_r53_query_logging_length"></a> [r53\_query\_logging\_length](#input\_r53\_query\_logging\_length) | Length in days to store route53 query logs. Must be a value supported by CloudWatch Logs retention. | `number` | `365` | no |
+| <a name="input_soa_negative_ttl"></a> [soa\_negative\_ttl](#input\_soa\_negative\_ttl) | Negative-caching TTL (seconds) set in the zone SOA. Route 53 defaults to 86400, which can leave ACM DNS validation stuck for up to 24h if ACM polls before its validation record exists. | `number` | `300` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Additional tags to be applied to the hosted zone | `map(string)` | `{}` | no |
 
 ## Outputs
