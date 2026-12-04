@@ -9,6 +9,28 @@ resource "aws_route53_zone" "workload_zone" {
   )
 }
 
+############################
+# SOA negative-caching TTL
+############################
+# Route 53 creates every zone with an SOA whose last field (the negative-caching
+# TTL, RFC 2308) is 86400s. ACM starts polling for its DNS validation CNAME as
+# soon as the certificate is requested, i.e. before the CNAME exists. Resolvers
+# can then cache that "not found" answer for up to 24h, leaving the certificate
+# stuck in PENDING_VALIDATION. Keep Route 53's other SOA defaults but use a
+# short negative TTL so early lookups clear within minutes.
+locals {
+  soa_suffix = "awsdns-hostmaster.amazon.com. 1 7200 900 1209600 ${var.soa_negative_ttl}"
+}
+
+resource "aws_route53_record" "workload_zone_soa" {
+  zone_id         = aws_route53_zone.workload_zone.zone_id
+  name            = aws_route53_zone.workload_zone.name
+  type            = "SOA"
+  ttl             = 900
+  allow_overwrite = true
+  records         = ["${aws_route53_zone.workload_zone.primary_name_server}. ${local.soa_suffix}"]
+}
+
 data "aws_caller_identity" "current" {}
 
 resource "aws_kms_key" "dnssec_key" {
@@ -129,6 +151,17 @@ resource "aws_route53_zone" "additional_workload_zones" {
     },
     var.tags
   )
+}
+
+# Short SOA negative-caching TTL for additional zones (see workload_zone_soa)
+resource "aws_route53_record" "additional_workload_zones_soa" {
+  for_each        = aws_route53_zone.additional_workload_zones
+  zone_id         = each.value.zone_id
+  name            = each.value.name
+  type            = "SOA"
+  ttl             = 900
+  allow_overwrite = true
+  records         = ["${each.value.primary_name_server}. ${local.soa_suffix}"]
 }
 
 #### Additional Domain Name DNSSEC

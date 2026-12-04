@@ -314,3 +314,63 @@ run "plan_query_logging_kms_key_absent_when_disabled" {
     error_message = "No query-log KMS key should be created when query logging is disabled."
   }
 }
+run "apply_soa_default_negative_ttl" {
+  command = apply
+  variables {
+    additional_domain_names = ["extra.example.gov.uk"]
+  }
+  override_resource {
+    target = aws_route53_zone.workload_zone
+    values = {
+      zone_id             = "Z00000000000000ZONE1"
+      primary_name_server = "ns-1.awsdns-01.org"
+    }
+  }
+  override_resource {
+    target = aws_route53_zone.additional_workload_zones
+    values = {
+      zone_id             = "Z00000000000000ZONE2"
+      primary_name_server = "ns-2.awsdns-02.org"
+    }
+  }
+  # The zone SOA is managed so the negative-caching TTL is short.
+  assert {
+    condition     = aws_route53_record.workload_zone_soa.type == "SOA" && aws_route53_record.workload_zone_soa.allow_overwrite
+    error_message = "Zone SOA should be managed with allow_overwrite."
+  }
+  assert {
+    condition     = aws_route53_record.workload_zone_soa.zone_id == "Z00000000000000ZONE1"
+    error_message = "SOA should target the workload zone."
+  }
+  assert {
+    condition     = aws_route53_record.workload_zone_soa.records == toset(["ns-1.awsdns-01.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 300"])
+    error_message = "Zone SOA should keep Route 53 defaults with a 300s negative TTL."
+  }
+  assert {
+    condition     = aws_route53_record.additional_workload_zones_soa["extra.example.gov.uk"].records == toset(["ns-2.awsdns-02.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 300"])
+    error_message = "Additional zone SOA should use a 300s negative TTL."
+  }
+}
+run "apply_soa_custom_negative_ttl" {
+  command = apply
+  variables {
+    soa_negative_ttl = 60
+  }
+  override_resource {
+    target = aws_route53_zone.workload_zone
+    values = {
+      primary_name_server = "ns-1.awsdns-01.org"
+    }
+  }
+  assert {
+    condition     = aws_route53_record.workload_zone_soa.records == toset(["ns-1.awsdns-01.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"])
+    error_message = "Zone SOA negative TTL should follow soa_negative_ttl."
+  }
+}
+run "plan_soa_negative_ttl_rejects_fraction" {
+  command = plan
+  variables {
+    soa_negative_ttl = 30.5
+  }
+  expect_failures = [var.soa_negative_ttl]
+}

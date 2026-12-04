@@ -480,3 +480,91 @@ run "plan_internal_dns_query_logging_kms_key_absent_when_disabled" {
     error_message = "No query-log KMS key should be created when query logging is disabled (default)."
   }
 }
+run "apply_internal_dns_public_soa_default_negative_ttl" {
+  command = apply
+  variables {
+    additional_internal_domain_names = [
+      "extra1.np.internal.example.gov.uk",
+    ]
+  }
+  override_data {
+    target = data.aws_vpcs.selected
+    values = {
+      ids = ["vpc-1234567890abcdef0"]
+    }
+  }
+  override_resource {
+    target = aws_route53_zone.public
+    values = {
+      zone_id             = "Z0000000000000PUBLIC"
+      primary_name_server = "ns-1.awsdns-01.org"
+    }
+  }
+  override_resource {
+    target = aws_route53_zone.additional_public
+    values = {
+      zone_id             = "Z00000000000000EXTRA"
+      primary_name_server = "ns-2.awsdns-02.org"
+    }
+  }
+  # The public zone SOA is managed so the negative-caching TTL is short.
+  assert {
+    condition     = aws_route53_record.public_soa.type == "SOA" && aws_route53_record.public_soa.allow_overwrite
+    error_message = "Public zone SOA should be managed with allow_overwrite."
+  }
+  assert {
+    condition     = aws_route53_record.public_soa.records == toset(["ns-1.awsdns-01.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 300"])
+    error_message = "Public zone SOA should keep Route 53 defaults with a 300s negative TTL."
+  }
+  assert {
+    condition     = aws_route53_record.public_soa.zone_id == "Z0000000000000PUBLIC"
+    error_message = "SOA must target the PUBLIC zone (the one ACM validates against)."
+  }
+  assert {
+    condition     = aws_route53_record.additional_public_soa["extra1.np.internal.example.gov.uk"].records == toset(["ns-2.awsdns-02.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 300"])
+    error_message = "Additional public zone SOA should use a 300s negative TTL."
+  }
+  assert {
+    condition     = length(aws_route53_record.additional_public_soa) == 1
+    error_message = "One SOA record should be managed per additional public zone."
+  }
+}
+run "apply_internal_dns_public_soa_custom_negative_ttl" {
+  command = apply
+  variables {
+    soa_negative_ttl = 60
+  }
+  override_data {
+    target = data.aws_vpcs.selected
+    values = {
+      ids = ["vpc-1234567890abcdef0"]
+    }
+  }
+  override_resource {
+    target = aws_route53_zone.public
+    values = {
+      primary_name_server = "ns-1.awsdns-01.org"
+    }
+  }
+  assert {
+    condition     = aws_route53_record.public_soa.records == toset(["ns-1.awsdns-01.org. awsdns-hostmaster.amazon.com. 1 7200 900 1209600 60"])
+    error_message = "Public zone SOA negative TTL should follow soa_negative_ttl."
+  }
+  assert {
+    condition     = length(aws_route53_record.additional_public_soa) == 0
+    error_message = "No additional SOA records should be managed without additional domains."
+  }
+}
+run "plan_internal_dns_soa_negative_ttl_rejects_out_of_range" {
+  command = plan
+  variables {
+    soa_negative_ttl = 90000
+  }
+  override_data {
+    target = data.aws_vpcs.selected
+    values = {
+      ids = ["vpc-1234567890abcdef0"]
+    }
+  }
+  expect_failures = [var.soa_negative_ttl]
+}
